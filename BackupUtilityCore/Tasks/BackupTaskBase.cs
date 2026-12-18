@@ -135,13 +135,19 @@ namespace BackupUtilityCore.Tasks
                 throw new ArgumentException($"Backup type in settings ({backupSettings.BackupType}) does not match backup task type ({BackupType})");
             }
 
-            // Verify all sources exist before proceeding
-            string? missingSource = backupSettings.SourceDirectories.FirstOrDefault(d => !Directory.Exists(d));
-
-            // Warn - maybe typo in config
-            if (!string.IsNullOrEmpty(missingSource))
+            // Verify all sources exist before proceeding - maybe typo in config
+            for (int i = 0; i < backupSettings.SourceDirectories.Length; i++)
             {
-                throw new DirectoryNotFoundException($"Source directory does not exist: {missingSource}");
+                var dir = new DirectoryInfo(backupSettings.SourceDirectories[i]);
+
+                if (!dir.Exists)
+                {
+                    throw new DirectoryNotFoundException($"Source directory does not exist: {dir.FullName}");
+                }
+
+                // Update source directory names to actual casing (not value in config)
+                // as this value is used when creating target directory structure
+                backupSettings.SourceDirectories[i] = dir.GetActualCasingOfPath();
             }
         }
 
@@ -233,7 +239,7 @@ namespace BackupUtilityCore.Tasks
             FileInfo sourceFileInfo = new(filename);
 
             // Check whether file eligible
-            if (BackupSettings.IgnoreHiddenFiles && (sourceFileInfo.Attributes & FileAttributes.Hidden) != 0)
+            if (BackupSettings.IgnoreHiddenFiles && sourceFileInfo.IsHidden())
             {
                 result = BackupResult.Ineligible;
             }

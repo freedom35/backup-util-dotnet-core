@@ -380,7 +380,7 @@ namespace BackupUtilityTest.Tasks
             settings.ExcludedDirectories = ["bin"];
             settings.SourceDirectories = [rootSourceDir, rootSourceDirBin];
 
-            // Shoould be 0, as all files already copied
+            // Should be 0, as all files already copied
             filesCopied = task.Run(settings);
 
             // All source files should have been copied
