@@ -55,28 +55,28 @@ namespace BackupUtilityCore.Tasks
         /// <returns>Number of files backed up</returns>
         protected int CopyFiles(DirectoryInfo sourceDirInfo, DirectoryInfo targetDirInfo)
         {
-            int backupCount = 0;
-
-            // Check source exists and whether hidden should be backup up.
-            // (Files within a hidden directory are also considered hidden.)
-            if (!BackupSettings.IgnoreHiddenFiles || (sourceDirInfo.Attributes & FileAttributes.Hidden) == 0)
+            // Check whether hidden files should be backed up
+            // (Files within a hidden directory are also considered hidden)
+            if (BackupSettings.IgnoreHiddenFiles && sourceDirInfo.IsHidden())
             {
-                // Get target path
-                string targetDir = GetTargetDirForSourceDir(sourceDirInfo.FullName, targetDirInfo.FullName);
-
-                // Get qualifying files only
-                var files = Directory.EnumerateFiles(sourceDirInfo.FullName, "*.*", SearchOption.TopDirectoryOnly).Where(f => !BackupSettings.IsFileTypeExcluded(f));
-
-                // Copy files in current directory
-                backupCount = CopyFiles(files, targetDir);
-
-                // Recursive call for sub directories
-                foreach (DirectoryInfo subDirInfo in sourceDirInfo.EnumerateDirectories("*", SearchOption.TopDirectoryOnly).Where(d => !BackupSettings.IsDirectoryExcluded(d.Name)))
-                {
-                    backupCount += CopyFiles(subDirInfo, targetDirInfo);
-                }
+                return 0;
             }
 
+            // Get target path
+            string targetDir = GetTargetDirForSourceDir(sourceDirInfo.FullName, targetDirInfo.FullName);
+
+            // Get qualifying files only
+            var files = Directory.EnumerateFiles(sourceDirInfo.FullName, "*.*", SearchOption.TopDirectoryOnly).Where(f => !BackupSettings.IsFileTypeExcluded(f));
+
+            // Copy files in current directory
+            int backupCount = CopyFiles(files, targetDir);
+
+            // Recursive call for sub directories
+            foreach (DirectoryInfo subDirInfo in sourceDirInfo.EnumerateDirectories("*", SearchOption.TopDirectoryOnly).Where(d => !BackupSettings.IsDirectoryExcluded(d.Name)))
+            {
+                backupCount += CopyFiles(subDirInfo, targetDirInfo);
+            }
+            
             return backupCount;
         }
     }
