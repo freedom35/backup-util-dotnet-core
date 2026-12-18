@@ -18,9 +18,14 @@ namespace BackupUtilityCore.Tasks
         /// <returns>Number of new files backed up</returns>
         protected override int PerformBackup()
         {
-            AddToLog("TARGET", BackupSettings.TargetDirectory);
+            return SyncDirectoryTo(BackupSettings.TargetDirectory);
+        }
 
-            DirectoryInfo targetDirInfo = new(BackupSettings.TargetDirectory);
+        private int SyncDirectoryTo(string targetDir)
+        {
+            AddToLog("TARGET", targetDir);
+
+            DirectoryInfo targetDirInfo = new(targetDir);
 
             // Check to create target directory
             if (!targetDirInfo.Exists)
@@ -35,9 +40,9 @@ namespace BackupUtilityCore.Tasks
             {
                 AddToLog("SOURCE", sourceDir);
 
-                string targetDir = GetTargetDirForSourceDir(sourceDir, BackupSettings.TargetDirectory);
+                string targetDirForSource = GetTargetDirForSourceDir(sourceDir, targetDir);
 
-                backupCount += SyncDirectories(sourceDir, targetDir);
+                backupCount += SyncDirectories(sourceDir, targetDirForSource);
             }
 
             return backupCount;
@@ -71,29 +76,30 @@ namespace BackupUtilityCore.Tasks
                 DeleteSourceFilesFromTarget(sourceFiles, targetDirInfo);
             }
 
-            int backupCount = 0;
-
-            // Check whether backing up hidden directories
-            if (!BackupSettings.IgnoreHiddenFiles || (sourceDirInfo.Attributes & FileAttributes.Hidden) == 0)
+            // Check whether hidden files should be backed up
+            // (Files within a hidden directory are also considered hidden)
+            if (BackupSettings.IgnoreHiddenFiles && sourceDirInfo.IsHidden())
             {
-                //////////////////////////////////////////////////////
-                // Copy files from source not in target
-                // (Or replace old files)
-                //////////////////////////////////////////////////////
-                backupCount = CopyFiles(sourceFiles, targetDir);
+                return 0;
+            }
 
-                /////////////////////////////////////////////
-                // Sync sub directories
-                /////////////////////////////////////////////
-                foreach (DirectoryInfo subDirInfo in sourceDirInfo.EnumerateDirectories("*", SearchOption.TopDirectoryOnly).Where(d => !BackupSettings.IsDirectoryExcluded(d.Name)))
-                {
-                    // Get sub-directories
-                    string subSourceDir = Path.Combine(sourceDir, subDirInfo.Name);
-                    string subTargetDir = Path.Combine(targetDir, subDirInfo.Name);
+            //////////////////////////////////////////////////////
+            // Copy files from source not in target
+            // (Or replace old files)
+            //////////////////////////////////////////////////////
+            int backupCount = CopyFiles(sourceFiles, targetDir);
 
-                    // Recursive call
-                    backupCount += SyncDirectories(subSourceDir, subTargetDir);
-                }
+            /////////////////////////////////////////////
+            // Sync sub directories
+            /////////////////////////////////////////////
+            foreach (DirectoryInfo subDirInfo in sourceDirInfo.EnumerateDirectories("*", SearchOption.TopDirectoryOnly).Where(d => !BackupSettings.IsDirectoryExcluded(d.Name)))
+            {
+                // Get sub-directories
+                string subSourceDir = Path.Combine(sourceDir, subDirInfo.Name);
+                string subTargetDir = Path.Combine(targetDir, subDirInfo.Name);
+
+                // Recursive call
+                backupCount += SyncDirectories(subSourceDir, subTargetDir);
             }
 
             return backupCount;
@@ -104,29 +110,33 @@ namespace BackupUtilityCore.Tasks
         /// </summary>
         private void DeleteSourceDirectoriesFromTarget(DirectoryInfo sourceDirInfo, DirectoryInfo targetDirInfo)
         {
+            // Get any source directories in config that are sub directories of the current source dir (and would override the exclusion check)
+            var directoryOverrides = BackupSettings.SourceDirectories.Where(s =>
+                // Quick check to see if source dir is a sub directory of the current source dir
+                s.Length > sourceDirInfo.FullName.Length
+
+                && s.StartsWith(sourceDirInfo.FullName, StringComparison.OrdinalIgnoreCase)
+            );
+
+            // Get source directories that are included in sync
+            var sourceDirectoriesToSync = sourceDirInfo.EnumerateDirectories("*", SearchOption.TopDirectoryOnly).Where(d => 
+
+                (!BackupSettings.IsDirectoryExcluded(d.Name) || directoryOverrides.Any(s => s.StartsWith(d.FullName, StringComparison.OrdinalIgnoreCase)))
+
+                && (!BackupSettings.IgnoreHiddenFiles || !d.IsHidden())
+                );
+
             // Get current source sub directories
-            DirectoryInfo[] sourceDirectories = [.. sourceDirInfo.EnumerateDirectories("*", SearchOption.TopDirectoryOnly)];
+            DirectoryInfo[] sourceDirectories = [.. sourceDirectoriesToSync];
 
             // Get current target sub directories
             DirectoryInfo[] targetDirectories = [.. targetDirInfo.EnumerateDirectories("*", SearchOption.TopDirectoryOnly)];
-
-            // Get any source directories that are sub directories of the current source dir
-            var directoryOverrides = BackupSettings.SourceDirectories.Where(s => s.Length > sourceDirInfo.FullName.Length && s.StartsWith(sourceDirInfo.FullName, StringComparison.OrdinalIgnoreCase))
-                        // Convert to target paths for comparison
-                        .Select(s => GetTargetDirForSourceDir(s, BackupSettings.TargetDirectory));
 
             // Need to check for directories that exist in target but not in source
             foreach (DirectoryInfo target in targetDirectories)
             {
                 // Only sub-dir name will match (ignore case), full paths are from different locations
                 bool remove = !sourceDirectories.Any(source => string.Compare(source.Name, target.Name, true) == 0);
-
-                // Remove if directory is in exclusion list,
-                // unless the dir is configured directly as a source directory (overriding the exclusion)
-                remove |= BackupSettings.IsDirectoryExcluded(target.Name) && !directoryOverrides.Any(s => s.StartsWith(target.FullName, StringComparison.OrdinalIgnoreCase));
-
-                // Remove if hidden options changed
-                remove |= BackupSettings.IgnoreHiddenFiles && (target.Attributes & FileAttributes.Hidden) > 0;
 
                 if (remove)
                 {
@@ -140,8 +150,11 @@ namespace BackupUtilityCore.Tasks
         /// </summary>
         private void DeleteSourceFilesFromTarget(IEnumerable<string> sourceFiles, DirectoryInfo targetDirInfo)
         {
-            // Get file names for comparison
-            string[] sourceFileNames = [.. sourceFiles.Select(f => Path.GetFileName(f))];
+            // Gets source files per config rules
+            var filesToSync = sourceFiles.Where(f => !BackupSettings.IsFileTypeExcluded(f) && (!BackupSettings.IgnoreHiddenFiles || !FileInfo.IsHidden(f)));
+
+            // Get file names without directory for comparison
+            string[] sourceFileNames = [.. filesToSync.Select(f => Path.GetFileName(f))];
 
             // Get full paths to target (maintain case, UNIX names can be case sensitive.)
             string[] targetFiles = [.. Directory.EnumerateFiles(targetDirInfo.FullName, "*.*", SearchOption.TopDirectoryOnly)];
@@ -154,23 +167,6 @@ namespace BackupUtilityCore.Tasks
 
                 // Only name will match, full paths are from different locations
                 bool remove = !sourceFileNames.Contains(nameOnly);
-
-                // Remove if ext is now excluded
-                remove |= BackupSettings.IsFileTypeExcluded(file);
-
-                // Remove file if hidden options changed and should now be ignored
-                if (!remove && BackupSettings.IgnoreHiddenFiles)
-                {
-                    // Check with path separator to avoid partial name matches (e.g. "file1.txt" matching "myfile1.txt")
-                    string nameWithPathChar = Path.DirectorySeparatorChar + nameOnly;
-
-                    // Check flag on source file, as target file may be automatically flagged as hidden by UNIX file systems when copied, even if source file is not hidden.
-                    // (i.e. if file is prefixed with a dot)
-                    if (sourceFiles.FirstOrDefault(f => f.EndsWith(nameWithPathChar)) is string sourcePath)
-                    {
-                        remove = (File.GetAttributes(sourcePath) & FileAttributes.Hidden) > 0;
-                    }
-                }
 
                 if (remove)
                 {
