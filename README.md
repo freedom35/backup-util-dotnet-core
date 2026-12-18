@@ -39,17 +39,17 @@ You can either build the app from within the IDE menu (if supported) or by runni
 
 **Debug (default build):**
 ```sh
-$ dotnet build
+dotnet build
 ```  
 or
 ```sh
-$ dotnet build -c debug
+dotnet build -c debug
 ```  
 
 
 **Release:**
 ```sh
-$ dotnet build -c release
+dotnet build -c release
 ```  
 
 <br/>
@@ -61,22 +61,22 @@ To publish via the command line, browse to the **BackupUtilityCore** project dir
 
 **Cross-Platform DLL:**
 ```sh
-$ dotnet publish -c release
+dotnet publish -c release
 ```  
 
 **Windows Executable:**
 ```sh
-$ dotnet publish -c release -r win-x64
+dotnet publish -c release -r win-x64
 ``` 
 
 **Mac Executable:**
 ```sh
-$ dotnet publish -c release -r osx-x64
+dotnet publish -c release -r osx-x64
 ``` 
 
 **Linux Executable:**
 ```sh
-$ dotnet publish -c release -r linux-x64
+dotnet publish -c release -r linux-x64
 ```  
 For further options, refer to the [.NET publishing documentation](https://learn.microsoft.com/en-us/dotnet/core/deploying/).  
 <br />
@@ -88,7 +88,7 @@ To execute the portable version, open a terminal window and change to the direct
 
 The portable app (**backuputil.dll**) can be executed via the .NET framework using the following command:
 ```sh
-$ dotnet backuputil.dll [option] [<filename>]
+dotnet backuputil.dll [option] [<filename>]
 ```  
 
 Alternatively, if the project has been [published](https://learn.microsoft.com/en-us/dotnet/core/deploying/#framework-dependent-deployment) to target the local platform, the **publish** directory will also contain a native bootstrap file for executing the app.  
@@ -97,12 +97,12 @@ The specific command line to run the **executable** with vary depending on the O
 
 **Windows:**
 ```sh
-$ backuputil [option] [<filename>]
+backuputil [option] [<filename>]
 ```
 
 **Mac / Linux:**
 ```sh
-$ ./backuputil [option] [<filename>]
+./backuputil [option] [<filename>]
 ```
 <br />
 
@@ -111,13 +111,13 @@ Help info can be displayed in the console using the **--help**, **-h**, or **-?*
   
 *Examples:*
 ```sh
-$ dotnet backuputil.dll --help
+dotnet backuputil.dll --help
 ```
 ```sh
-$ dotnet backuputil.dll -h
+dotnet backuputil.dll -h
 ```
 ```sh
-$ dotnet backuputil.dll -?
+dotnet backuputil.dll -?
 ```
 <br />
   
@@ -126,10 +126,10 @@ Version info can be displayed in the console using the **--version** or **-v** o
   
 *Examples:*
 ```sh
-$ dotnet backuputil.dll --version
+dotnet backuputil.dll --version
 ```
 ```sh
-$ dotnet backuputil.dll -v
+dotnet backuputil.dll -v
 ```
 <br />
   
@@ -139,16 +139,16 @@ The config file path is considered relative to the current directory unless the 
   
 *Examples:*
 ```sh
-$ dotnet backuputil.dll --create config1.yaml
+dotnet backuputil.dll --create config1.yaml
 ```
 ```sh
-$ dotnet backuputil.dll -c config1.yaml
+dotnet backuputil.dll -c config1.yaml
 ```
 ```sh
-$ dotnet backuputil.dll -c C:\Configs\config1.yaml
+dotnet backuputil.dll -c C:\Configs\config1.yaml
 ```
 ```sh
-$ dotnet backuputil.dll -c /Users/freedom35/Configs/config1.yaml
+dotnet backuputil.dll -c /Users/freedom35/Configs/config1.yaml
 ```  
 
 <br />
@@ -159,16 +159,16 @@ The config file path is considered relative to the current directory unless the 
   
 *Examples:*  
 ```sh
-$ dotnet backuputil.dll --run config1.yaml
+dotnet backuputil.dll --run config1.yaml
 ```
 ```sh
-$ dotnet backuputil.dll -r config1.yaml
+dotnet backuputil.dll -r config1.yaml
 ```
 ```sh
-$ dotnet backuputil.dll -r C:\Configs\config1.yaml
+dotnet backuputil.dll -r C:\Configs\config1.yaml
 ```
 ```sh
-$ dotnet backuputil.dll -r /Users/freedom35/Configs/config1.yaml
+dotnet backuputil.dll -r /Users/freedom35/Configs/config1.yaml
 ```
 
 Note: For frequent use, you can also run the app via a shortcut or automated script with your configuration file specified in the shortcut settings or script as a command line arg.
